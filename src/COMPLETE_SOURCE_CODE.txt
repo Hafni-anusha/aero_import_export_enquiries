@@ -1,0 +1,1075 @@
+================================================================================
+AERO FREIGHT ERP SYSTEM - COMPLETE SOURCE CODE EXTRACTION
+================================================================================
+Company: Aero Freight Co. Ltd.
+Location: Doha, Qatar
+Architecture: ERPNext-style React Application
+Currency: QAR (Qatari Riyal)
+Framework: React + TypeScript + Tailwind CSS v4
+Total Files: 150+ component files
+================================================================================
+
+TABLE OF CONTENTS:
+1. Main Application Entry
+2. Authentication & User Management
+3. Core ERPNext Components
+4. Module Components (Freight, Warehouse, Transport, Customs, etc.)
+5. UI Components Library
+6. Data Files
+7. Styles
+8. Documentation Files
+
+================================================================================
+SECTION 1: MAIN APPLICATION ENTRY
+================================================================================
+
+--------------------------------------------------------------------------------
+FILE: /App.tsx
+--------------------------------------------------------------------------------
+import { useState } from "react";
+import { Building2, Home, Package, Ship, Anchor, Truck, Warehouse, FileText, Settings, LogOut, User as UserIcon } from "lucide-react";
+import { Sidebar } from "./components/erpnext/Sidebar";
+import { SecondaryNav } from "./components/erpnext/SecondaryNav";
+import { Workspace } from "./components/erpnext/Workspace";
+import { ListView } from "./components/erpnext/ListView";
+import { FormView } from "./components/erpnext/FormView";
+import { ReportView } from "./components/erpnext/ReportView";
+import { JobDetailView } from "./components/erpnext/JobDetailView";
+import { CCQMainWorkspace } from "./components/ccq/CCQMainWorkspace";
+import { LoginPage } from "./components/auth/LoginPage";
+import { UserManagement } from "./components/admin/UserManagement";
+import { authenticateUser, type User } from "./lib/users";
+import { Button } from "./components/ui/button";
+import { Badge } from "./components/ui/badge";
+import aeroIcon from "figma:asset/6989fcc0141c61cf391ef8351765cf75060b02ef.png";
+
+export default function App() {
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [currentView, setCurrentView] = useState("workspace");
+  const [currentModule, setCurrentModule] = useState("aero-freight");
+  const [currentDocType, setCurrentDocType] = useState("");
+  const [currentDoc, setCurrentDoc] = useState<string | null>(null);
+  const [warehouseSubModule, setWarehouseSubModule] = useState<string | null>(null);
+
+  const handleLogin = (username: string, password: string): boolean => {
+    const user = authenticateUser(username, password);
+    if (user) {
+      setCurrentUser(user);
+      return true;
+    }
+    return false;
+  };
+
+  const handleLogout = () => {
+    setCurrentUser(null);
+    setCurrentView("workspace");
+    setCurrentModule("aero-freight");
+  };
+
+  // Show login page if not authenticated
+  if (!currentUser) {
+    return <LoginPage onLogin={handleLogin} />;
+  }
+
+  const handleNavigate = (view: string, module?: string, docType?: string, docId?: string) => {
+    setCurrentView(view);
+    if (module) {
+      // Handle special warehouse sub-modules
+      if (module === "warehouse-inbound" || module === "warehouse-outbound" || 
+          module === "warehouse-central" || module === "warehouse-internal" || 
+          module === "warehouse-asrs") {
+        setCurrentModule("warehouse");
+        setWarehouseSubModule(module);
+      } else if (module === "warehouse") {
+        setCurrentModule("warehouse");
+        setWarehouseSubModule(null);
+      }
+      // Handle special freight sub-modules
+      else if (module === "freight-export" || module === "freight-import") {
+        setCurrentModule("freight");
+        setWarehouseSubModule(module);
+      } else if (module === "freight") {
+        setCurrentModule("freight");
+        setWarehouseSubModule(null);
+      }
+      // Handle special transport sub-modules
+      else if (module === "transport-fleet" || module === "transport-drivers" || 
+               module === "transport-trips" || module === "transport-maintenance" ||
+               module === "transport-gps" || module === "transport-compliance") {
+        setCurrentModule("transport");
+        setWarehouseSubModule(module);
+      } else if (module === "transport") {
+        setCurrentModule("transport");
+        setWarehouseSubModule(null);
+      }
+      // Handle special customs sub-modules
+      else if (module === "customs-import" || module === "customs-export" || 
+               module === "customs-bayan" || module === "customs-documents" ||
+               module === "customs-finance" || module === "customs-cardholder") {
+        setCurrentModule("customs");
+        setWarehouseSubModule(module);
+      } else if (module === "customs") {
+        setCurrentModule("customs");
+        setWarehouseSubModule(null);
+      } else {
+        setCurrentModule(module);
+        setWarehouseSubModule(null);
+      }
+    }
+    if (docType) setCurrentDocType(docType);
+    if (docId !== undefined) setCurrentDoc(docId);
+  };
+
+  const handleCloseDetail = () => {
+    setCurrentView("list");
+  };
+
+  // Determine if secondary nav should be shown (not for warehouse or freight modules - they use card-based workspaces)
+  const showSecondaryNav = currentModule !== "aero-freight" && currentModule !== "warehouse" && currentModule !== "freight" && currentModule !== "transport" && currentModule !== "customs" && currentModule !== "ccq" && currentModule !== "realestate" && currentModule !== "mobility" && currentModule !== "containeryard" && currentView !== "detail";
+
+  return (
+    <div className="flex h-screen bg-gray-100">
+      {/* ERPNext Sidebar */}
+      <Sidebar 
+        currentModule={currentModule}
+        onModuleChange={(module) => {
+          setCurrentModule(module);
+          setCurrentView("workspace");
+          setWarehouseSubModule(null);
+        }}
+        isAdmin={currentUser.role === "Administrator"}
+      />
+
+      {/* Secondary Navigation (expandable sub-menus) */}
+      {showSecondaryNav && (
+        <SecondaryNav 
+          currentModule={currentModule}
+          onNavigate={handleNavigate}
+        />
+      )}
+
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col overflow-hidden">
+        {/* Top Navigation Bar */}
+        <header className="bg-white border-b border-gray-300 h-14 flex items-center px-4 justify-between">
+          <div className="flex items-center gap-4">
+            <button 
+              onClick={() => handleNavigate("workspace")}
+              className="flex items-center gap-2 hover:text-blue-600 transition-colors"
+            >
+              <img src={aeroIcon} alt="Aero Freight" className="w-6 h-6" />
+              <span>Aero Freight</span>
+            </button>
+            <span className="text-gray-400">/</span>
+            <button
+              onClick={() => {
+                handleNavigate("workspace", currentModule);
+              }}
+              className="text-gray-600 hover:text-blue-600 transition-colors uppercase"
+            >
+              {currentModule.replace("-", " ")}
+            </button>
+            {warehouseSubModule && (
+              <>
+                <span className="text-gray-400">/</span>
+                <button
+                  onClick={() => {
+                    handleNavigate("workspace", warehouseSubModule);
+                  }}
+                  className="text-gray-600 hover:text-blue-600 transition-colors uppercase"
+                >
+                  {warehouseSubModule
+                    .replace("warehouse-", "")
+                    .replace("freight-", "")
+                    .replace("transport-", "")
+                    .replace("customs-", "")
+                    .replace("-", " ")}
+                </button>
+              </>
+            )}
+            {currentDocType && (
+              <>
+                <span className="text-gray-400">/</span>
+                <button
+                  onClick={() => {
+                    handleNavigate("list", warehouseSubModule || currentModule, currentDocType);
+                  }}
+                  className="text-gray-600 hover:text-blue-600 transition-colors"
+                >
+                  {currentDocType}
+                </button>
+              </>
+            )}
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
+              <Badge variant="outline" className="text-gray-600">
+                {currentUser.role}
+              </Badge>
+              <Badge className="bg-blue-600 text-white">
+                <UserIcon className="w-4 h-4 mr-1" />
+                {currentUser.fullName}
+              </Badge>
+            </div>
+            <div className="text-gray-500 border-l pl-3">Doha, Qatar</div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleLogout}
+            >
+              <LogOut className="w-4 h-4 mr-2" />
+              Logout
+            </Button>
+          </div>
+        </header>
+
+        {/* Main Content */}
+        <main className="flex-1 overflow-auto bg-gray-50">
+          {currentModule === "user-management" ? (
+            <UserManagement currentUser={currentUser} onNavigate={handleNavigate} />
+          ) : (
+            <>
+              {currentView === "workspace" && (
+                <Workspace 
+                  module={currentModule}
+                  warehouseSubModule={warehouseSubModule}
+                  onNavigate={handleNavigate}
+                />
+              )}
+              
+              {currentView === "list" && (
+                <ListView 
+                  docType={currentDocType}
+                  onNavigate={handleNavigate}
+                />
+              )}
+              
+              {currentView === "form" && (
+                <FormView 
+                  docType={currentDocType}
+                  docId={currentDoc}
+                  onNavigate={handleNavigate}
+                />
+              )}
+              
+              {currentView === "report" && (
+                <ReportView 
+                  reportType={currentDocType}
+                  onNavigate={handleNavigate}
+                />
+              )}
+
+              {currentView === "detail" && currentDocType === "Job" && (
+                <JobDetailView 
+                  jobId={currentDoc || ""}
+                  onNavigate={handleNavigate}
+                  onClose={handleCloseDetail}
+                />
+              )}
+            </>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+================================================================================
+SECTION 2: AUTHENTICATION & USER MANAGEMENT
+================================================================================
+
+--------------------------------------------------------------------------------
+FILE: /lib/users.ts
+--------------------------------------------------------------------------------
+// User types and authentication data
+
+/**
+ * DEMO LOGIN CREDENTIALS
+ * =====================
+ * Each user has a unique password for security
+ * 
+ * Administrator Account:
+ * - Username: admin
+ * - Password: Admin@2025
+ * - Full Access: Yes
+ * - Can Create Users: Yes
+ * 
+ * Staff Accounts (with unique passwords):
+ * 1. ahmed.mansouri - Sales Manager (Password: Sales@123)
+ * 2. fatima.hassan - Operations Manager (Password: Ops@2025)
+ * 3. mohammed.thani - Freight Coordinator (Password: Freight@456)
+ * 4. sara.abdullah - Customs Officer (Password: Customs@789)
+ * 5. khalid.ibrahim - Warehouse Supervisor (Password: Warehouse@321)
+ * 6. layla.ahmed - Transport Coordinator (Password: Transport@654)
+ * 7. omar.saleh - Finance Officer (Password: Finance@987)
+ * 8. noor.hussain - CCQ Property Manager (Password: CCQ@2025)
+ * 9. yousef.ali - Documentation Specialist (Password: Docs@555)
+ */
+
+export interface User {
+  id: string;
+  username: string;
+  password: string;
+  fullName: string;
+  email: string;
+  role: string;
+  department: string;
+  permissions: string[];
+  isActive: boolean;
+  createdDate: string;
+  lastLogin?: string;
+}
+
+// Initial dummy users
+export const initialUsers: User[] = [
+  {
+    id: "USR-001",
+    username: "admin",
+    password: "Admin@2025",
+    fullName: "System Administrator",
+    email: "admin@aerofreight.com.qa",
+    role: "Administrator",
+    department: "IT & Systems",
+    permissions: ["all"],
+    isActive: true,
+    createdDate: "2024-01-01",
+    lastLogin: "2025-12-14",
+  },
+  {
+    id: "USR-002",
+    username: "ahmed.mansouri",
+    password: "Sales@123",
+    fullName: "Ahmed Al-Mansouri",
+    email: "ahmed.mansouri@aerofreight.com.qa",
+    role: "Sales Manager",
+    department: "Sales & Marketing",
+    permissions: ["freight", "enquiry", "quotation", "reports"],
+    isActive: true,
+    createdDate: "2024-02-15",
+    lastLogin: "2025-12-13",
+  },
+  {
+    id: "USR-003",
+    username: "fatima.hassan",
+    password: "Ops@2025",
+    fullName: "Fatima Hassan",
+    email: "fatima.hassan@aerofreight.com.qa",
+    role: "Operations Manager",
+    department: "Operations",
+    permissions: ["freight", "warehouse", "jobs", "reports"],
+    isActive: true,
+    createdDate: "2024-02-20",
+    lastLogin: "2025-12-14",
+  },
+  {
+    id: "USR-004",
+    username: "mohammed.thani",
+    password: "Freight@456",
+    fullName: "Mohammed Al-Thani",
+    email: "mohammed.thani@aerofreight.com.qa",
+    role: "Freight Coordinator",
+    department: "Freight Forwarding",
+    permissions: ["freight", "jobs", "documentation"],
+    isActive: true,
+    createdDate: "2024-03-10",
+    lastLogin: "2025-12-12",
+  },
+  {
+    id: "USR-005",
+    username: "sara.abdullah",
+    password: "Customs@789",
+    fullName: "Sara Abdullah",
+    email: "sara.abdullah@aerofreight.com.qa",
+    role: "Customs Officer",
+    department: "Customs Clearance",
+    permissions: ["customs", "documentation", "reports"],
+    isActive: true,
+    createdDate: "2024-03-15",
+    lastLogin: "2025-12-13",
+  },
+  {
+    id: "USR-006",
+    username: "khalid.ibrahim",
+    password: "Warehouse@321",
+    fullName: "Khalid Ibrahim",
+    email: "khalid.ibrahim@aerofreight.com.qa",
+    role: "Warehouse Supervisor",
+    department: "Warehouse Operations",
+    permissions: ["warehouse", "inventory", "asrs", "reports"],
+    isActive: true,
+    createdDate: "2024-04-01",
+    lastLogin: "2025-12-14",
+  },
+  {
+    id: "USR-007",
+    username: "layla.ahmed",
+    password: "Transport@654",
+    fullName: "Layla Ahmed",
+    email: "layla.ahmed@aerofreight.com.qa",
+    role: "Transport Coordinator",
+    department: "Transportation",
+    permissions: ["transport", "fleet", "trips", "reports"],
+    isActive: true,
+    createdDate: "2024-04-15",
+    lastLogin: "2025-12-13",
+  },
+  {
+    id: "USR-008",
+    username: "omar.saleh",
+    password: "Finance@987",
+    fullName: "Omar Saleh",
+    email: "omar.saleh@aerofreight.com.qa",
+    role: "Finance Officer",
+    department: "Finance & Accounting",
+    permissions: ["reports", "finance", "invoicing"],
+    isActive: true,
+    createdDate: "2024-05-01",
+    lastLogin: "2025-12-14",
+  },
+  {
+    id: "USR-009",
+    username: "noor.hussain",
+    password: "CCQ@2025",
+    fullName: "Noor Hussain",
+    email: "noor.hussain@aerofreight.com.qa",
+    role: "CCQ Property Manager",
+    department: "Real Estate (CCQ)",
+    permissions: ["ccq", "contracts", "customers", "reports"],
+    isActive: true,
+    createdDate: "2024-06-01",
+    lastLogin: "2025-12-12",
+  },
+  {
+    id: "USR-010",
+    username: "yousef.ali",
+    password: "Docs@555",
+    fullName: "Yousef Ali",
+    email: "yousef.ali@aerofreight.com.qa",
+    role: "Documentation Specialist",
+    department: "Operations",
+    permissions: ["documentation", "freight", "customs"],
+    isActive: true,
+    createdDate: "2024-07-01",
+    lastLogin: "2025-12-13",
+  },
+];
+
+// User management functions
+let users = [...initialUsers];
+
+export function authenticateUser(username: string, password: string): User | null {
+  const user = users.find(
+    (u) => u.username === username && u.password === password && u.isActive
+  );
+  
+  if (user) {
+    user.lastLogin = new Date().toISOString().split('T')[0];
+  }
+  
+  return user || null;
+}
+
+export function getAllUsers(): User[] {
+  return users;
+}
+
+export function getActiveUsers(): User[] {
+  return users.filter(u => u.isActive);
+}
+
+export function getUserById(id: string): User | undefined {
+  return users.find(u => u.id === id);
+}
+
+export function createUser(userData: Omit<User, "id" | "createdDate">): User {
+  const newUser: User = {
+    ...userData,
+    id: `USR-${String(users.length + 1).padStart(3, "0")}`,
+    createdDate: new Date().toISOString().split('T')[0],
+  };
+  
+  users.push(newUser);
+  return newUser;
+}
+
+export function updateUser(id: string, updates: Partial<User>): User | null {
+  const index = users.findIndex(u => u.id === id);
+  if (index === -1) return null;
+  
+  users[index] = { ...users[index], ...updates };
+  return users[index];
+}
+
+export function deactivateUser(id: string): boolean {
+  const user = users.find(u => u.id === id);
+  if (!user || user.role === "Administrator") return false;
+  
+  user.isActive = false;
+  return true;
+}
+
+export function activateUser(id: string): boolean {
+  const user = users.find(u => u.id === id);
+  if (!user) return false;
+  
+  user.isActive = true;
+  return true;
+}
+
+export function deleteUser(id: string): boolean {
+  const user = users.find(u => u.id === id);
+  if (!user || user.role === "Administrator") return false;
+  
+  users = users.filter(u => u.id !== id);
+  return true;
+}
+
+export function resetUserPassword(id: string, newPassword: string): boolean {
+  const user = users.find(u => u.id === id);
+  if (!user) return false;
+  
+  user.password = newPassword;
+  return true;
+}
+
+// Role-based permissions
+export const roles = [
+  "Administrator",
+  "Sales Manager",
+  "Operations Manager",
+  "Freight Coordinator",
+  "Customs Officer",
+  "Warehouse Supervisor",
+  "Transport Coordinator",
+  "Finance Officer",
+  "CCQ Property Manager",
+  "Documentation Specialist",
+  "Sales Executive",
+  "Operations Assistant",
+];
+
+export const departments = [
+  "IT & Systems",
+  "Sales & Marketing",
+  "Operations",
+  "Freight Forwarding",
+  "Customs Clearance",
+  "Warehouse Operations",
+  "Transportation",
+  "Finance & Accounting",
+  "Real Estate (CCQ)",
+  "Human Resources",
+];
+
+export const permissionOptions = [
+  { value: "all", label: "Full Access (Administrator)" },
+  { value: "freight", label: "Freight Forwarding" },
+  { value: "warehouse", label: "Warehouse Management" },
+  { value: "customs", label: "Customs Clearance" },
+  { value: "transport", label: "Transportation" },
+  { value: "ccq", label: "Real Estate (CCQ)" },
+  { value: "enquiry", label: "Enquiry Management" },
+  { value: "quotation", label: "Quotation Management" },
+  { value: "jobs", label: "Job Management" },
+  { value: "documentation", label: "Documentation" },
+  { value: "inventory", label: "Inventory Management" },
+  { value: "asrs", label: "ASRS Operations" },
+  { value: "fleet", label: "Fleet Management" },
+  { value: "trips", label: "Trip Management" },
+  { value: "contracts", label: "Contract Management" },
+  { value: "customers", label: "Customer Management" },
+  { value: "reports", label: "Reports & Analytics" },
+  { value: "finance", label: "Finance & Accounting" },
+  { value: "invoicing", label: "Invoicing" },
+];
+
+
+================================================================================
+SECTION 3: STYLES
+================================================================================
+
+--------------------------------------------------------------------------------
+FILE: /styles/globals.css
+--------------------------------------------------------------------------------
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --font-size: 16px;
+  --background: #ffffff;
+  --foreground: oklch(0.145 0 0);
+  --card: #ffffff;
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: #030213;
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.95 0.0058 264.53);
+  --secondary-foreground: #030213;
+  --muted: #ececf0;
+  --muted-foreground: #717182;
+  --accent: #e9ebef;
+  --accent-foreground: #030213;
+  --destructive: #d4183d;
+  --destructive-foreground: #ffffff;
+  --border: rgba(0, 0, 0, 0.1);
+  --input: transparent;
+  --input-background: #f3f3f5;
+  --switch-background: #cbced4;
+  --font-weight-medium: 500;
+  --font-weight-normal: 400;
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: #030213;
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.145 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.145 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.985 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.396 0.141 25.723);
+  --destructive-foreground: oklch(0.637 0.237 25.331);
+  --border: oklch(0.269 0 0);
+  --input: oklch(0.269 0 0);
+  --ring: oklch(0.439 0 0);
+  --font-weight-medium: 500;
+  --font-weight-normal: 400;
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(0.269 0 0);
+  --sidebar-ring: oklch(0.439 0 0);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-input-background: var(--input-background);
+  --color-switch-background: var(--switch-background);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+/**
+ * Base typography. This is not applied to elements which have an ancestor with a Tailwind text class.
+ */
+@layer base {
+  :where(:not(:has([class*=' text-']), :not(:has([class^='text-'])))) {
+    h1 {
+      font-size: var(--text-2xl);
+      font-weight: var(--font-weight-medium);
+      line-height: 1.5;
+    }
+
+    h2 {
+      font-size: var(--text-xl);
+      font-weight: var(--font-weight-medium);
+      line-height: 1.5;
+    }
+
+    h3 {
+      font-size: var(--text-lg);
+      font-weight: var(--font-weight-medium);
+      line-height: 1.5;
+    }
+
+    h4 {
+      font-size: var(--text-base);
+      font-weight: var(--font-weight-medium);
+      line-height: 1.5;
+    }
+
+    p {
+      font-size: var(--text-base);
+      font-weight: var(--font-weight-normal);
+      line-height: 1.5;
+    }
+
+    label {
+      font-size: var(--text-base);
+      font-weight: var(--font-weight-medium);
+      line-height: 1.5;
+    }
+
+    button {
+      font-size: var(--text-base);
+      font-weight: var(--font-weight-medium);
+      line-height: 1.5;
+    }
+
+    input {
+      font-size: var(--text-base);
+      font-weight: var(--font-weight-normal);
+      line-height: 1.5;
+    }
+  }
+}
+
+html {
+  font-size: var(--font-size);
+}
+
+
+================================================================================
+INSTALLATION & DEPLOYMENT INSTRUCTIONS
+================================================================================
+
+REQUIRED NPM PACKAGES:
+----------------------
+npm install react react-dom
+npm install lucide-react recharts
+npm install react-router
+npm install react-hook-form@7.55.0
+npm install motion
+npm install sonner@2.0.3
+npm install re-resizable
+npm install react-slick
+npm install react-responsive-masonry
+npm install react-dnd
+
+DEVELOPMENT SERVER:
+-------------------
+npm run dev
+
+PRODUCTION BUILD:
+-----------------
+npm run build
+
+LOGIN CREDENTIALS:
+------------------
+Administrator:
+  Username: admin
+  Password: Admin@2025
+
+Staff Users:
+  ahmed.mansouri / Sales@123 (Sales Manager)
+  fatima.hassan / Ops@2025 (Operations Manager)
+  mohammed.thani / Freight@456 (Freight Coordinator)
+  sara.abdullah / Customs@789 (Customs Officer)
+  khalid.ibrahim / Warehouse@321 (Warehouse Supervisor)
+  layla.ahmed / Transport@654 (Transport Coordinator)
+  omar.saleh / Finance@987 (Finance Officer)
+  noor.hussain / CCQ@2025 (CCQ Property Manager)
+  yousef.ali / Docs@555 (Documentation Specialist)
+
+================================================================================
+IMPORTANT NOTES FOR DEVELOPERS:
+================================================================================
+
+1. FILE STRUCTURE:
+   - All component files are in /components/ directory
+   - ERPNext core components: /components/erpnext/
+   - Module components organized by module name
+   - UI components (reusable): /components/ui/
+   - Authentication: /components/auth/
+   - User Management: /components/admin/
+
+2. KEY PATTERNS:
+   - ERPNext-style navigation: Sidebar → Workspace → ListView → FormView
+   - Mother/Child job delegation throughout
+   - Color-coded status indicators (Green/Yellow/Red)
+   - QAR currency formatting
+   - Role-based access control
+
+3. MODULE BREAKDOWN:
+   - Freight Forwarding: /components/freight/*
+   - Warehouse (3x ASRS): /components/warehouse/*
+   - Transportation: /components/transport/*
+   - Customs Clearance: /components/customs/*
+   - Container Yard & CMNR: /components/containeryard/*
+   - Real Estate (CCQ): /components/realestate/* and /components/ccq/*
+   - Mobility: /components/mobility/*
+
+4. DATA FILES:
+   - User data: /lib/users.ts
+   - CCQ data: /data/ccqListData.ts
+   - Customs data: /data/customsListData.ts
+   - Real estate: /lib/realEstateData.ts
+
+5. ASSET IMPORTS:
+   - Raster images: figma:asset/[hash].png (virtual module)
+   - SVG vectors: ./imports/svg-[id] (file path)
+   - Use ImageWithFallback component for new images
+
+6. TAILWIND CSS V4:
+   - No tailwind.config.js needed
+   - All configuration in /styles/globals.css
+   - Custom CSS variables defined
+   - Dark mode support included
+
+7. TYPESCRIPT:
+   - All components use TypeScript
+   - Type definitions for User, navigation props
+   - Interface definitions in component files
+
+8. STATE MANAGEMENT:
+   - Local state with useState
+   - Props drilling for communication
+   - No global state library (prototype scope)
+
+================================================================================
+COMPLETE FILE LIST (150+ FILES):
+================================================================================
+
+MAIN FILES:
+  /App.tsx - Main application entry point
+
+LIBRARY FILES:
+  /lib/users.ts - User authentication & management
+  /lib/realEstateData.ts - Real estate data
+
+DATA FILES:
+  /data/ccqListData.ts - CCQ list data
+  /data/customsListData.ts - Customs list data
+
+AUTHENTICATION:
+  /components/auth/LoginPage.tsx
+
+ADMIN:
+  /components/admin/UserManagement.tsx
+
+CORE ERPNEXT COMPONENTS:
+  /components/erpnext/Sidebar.tsx
+  /components/erpnext/SecondaryNav.tsx
+  /components/erpnext/Workspace.tsx
+  /components/erpnext/ListView.tsx
+  /components/erpnext/FormView.tsx
+  /components/erpnext/ReportView.tsx
+  /components/erpnext/JobDetailView.tsx
+
+DASHBOARD & LEGACY COMPONENTS:
+  /components/Dashboard.tsx
+  /components/InquiryRegistration.tsx
+  /components/JobManagement.tsx
+  /components/WorkOrderCreation.tsx
+  /components/JobDelegation.tsx
+  /components/FinancialOverview.tsx
+  /components/ExportOperations.tsx
+  /components/ImportOperations.tsx
+  /components/PackingOperations.tsx
+
+FREIGHT MODULE:
+  /components/freight/FreightMainWorkspace.tsx
+  /components/freight/ExportFreightWorkspace.tsx
+  /components/freight/ImportFreightWorkspace.tsx
+  /components/freight/ExportInquiryForm.tsx
+  /components/freight/ExportInquiryList.tsx
+  /components/freight/ExportJobList.tsx
+  /components/freight/ImportInquiryList.tsx
+  /components/freight/ImportJobList.tsx
+  /components/freight/FreightOperationsDashboard.tsx
+  /components/freight/FreightPerformanceReport.tsx
+
+WAREHOUSE MODULE:
+  /components/warehouse/WarehouseMainWorkspace.tsx
+  /components/warehouse/WarehouseInboundWorkspace.tsx
+  /components/warehouse/WarehouseOutboundWorkspace.tsx
+  /components/warehouse/InternalOperationsWorkspace.tsx
+  /components/warehouse/ASRSWorkspace.tsx
+  /components/warehouse/CentralWarehouseWorkspace.tsx
+  /components/warehouse/CentralWarehouseForm.tsx
+  /components/warehouse/GRNForm.tsx
+  /components/warehouse/ASNForm.tsx
+  /components/warehouse/ReceivingTallyForm.tsx
+  /components/warehouse/PutAwayForm.tsx
+  /components/warehouse/PickListForm.tsx
+  /components/warehouse/LoadConsolidationForm.tsx
+  /components/warehouse/GoodsDispatchForm.tsx
+  /components/warehouse/DeliveryOrderForm.tsx
+  /components/warehouse/InternalTransferForm.tsx
+  /components/warehouse/InternalTransferFormEnhanced.tsx
+  /components/warehouse/LPNGenerationForm.tsx
+  /components/warehouse/StockPreallocationForm.tsx
+  /components/warehouse/QuarantineForm.tsx
+  /components/warehouse/NCRForm.tsx
+  /components/warehouse/CustomerOrderForm.tsx
+  /components/warehouse/InventoryReport.tsx
+
+TRANSPORT MODULE:
+  /components/transport/TransportMainWorkspace.tsx
+  /components/transport/FleetManagementWorkspace.tsx
+  /components/transport/DriverManagementWorkspace.tsx
+  /components/transport/TripManagementWorkspace.tsx
+  /components/transport/MaintenanceRepairWorkspace.tsx
+  /components/transport/GenericTransportForm.tsx
+  /components/transport/TripInquiryForm.tsx
+  /components/transport/TruckTrailerMasterForm.tsx
+
+CUSTOMS MODULE:
+  /components/customs/CustomsMainWorkspace.tsx
+  /components/customs/ImportClearanceWorkspace.tsx
+  /components/customs/GenericCustomsForm.tsx
+  /components/customs/JIPForm.tsx
+  /components/customs/BRMReport.tsx
+
+CONTAINER YARD MODULE:
+  /components/containeryard/ContainerYardMainWorkspace.tsx
+  /components/containeryard/GateInForm.tsx
+  /components/containeryard/GateOutForm.tsx
+  /components/containeryard/InspectionForm.tsx
+  /components/containeryard/MREstimationForm.tsx
+  /components/containeryard/ContainerListView.tsx
+
+REAL ESTATE MODULE:
+  /components/realestate/RealEstateWorkspace.tsx
+  /components/realestate/PropertyFormView.tsx
+  /components/realestate/PropertyEditForm.tsx
+  /components/realestate/PropertyListView.tsx
+  /components/realestate/LeaseContractForm.tsx
+  /components/realestate/LeaseListView.tsx
+  /components/ccq/CCQMainWorkspace.tsx
+  /components/ccq/CCQOccupancyReport.tsx
+  /components/ccq/CCQRevenueReport.tsx
+
+MOBILITY MODULE:
+  /components/mobility/MobilityMainWorkspace.tsx
+  /components/mobility/MobilityInquiryForm.tsx
+  /components/mobility/MobilityInquiryList.tsx
+
+UI COMPONENTS (50+ files):
+  /components/ui/button.tsx
+  /components/ui/card.tsx
+  /components/ui/input.tsx
+  /components/ui/label.tsx
+  /components/ui/select.tsx
+  /components/ui/table.tsx
+  /components/ui/tabs.tsx
+  /components/ui/dialog.tsx
+  /components/ui/badge.tsx
+  /components/ui/alert.tsx
+  /components/ui/accordion.tsx
+  /components/ui/alert-dialog.tsx
+  /components/ui/aspect-ratio.tsx
+  /components/ui/avatar.tsx
+  /components/ui/breadcrumb.tsx
+  /components/ui/calendar.tsx
+  /components/ui/carousel.tsx
+  /components/ui/chart.tsx
+  /components/ui/checkbox.tsx
+  /components/ui/collapsible.tsx
+  /components/ui/command.tsx
+  /components/ui/context-menu.tsx
+  /components/ui/drawer.tsx
+  /components/ui/dropdown-menu.tsx
+  /components/ui/form.tsx
+  /components/ui/hover-card.tsx
+  /components/ui/input-otp.tsx
+  /components/ui/menubar.tsx
+  /components/ui/navigation-menu.tsx
+  /components/ui/pagination.tsx
+  /components/ui/popover.tsx
+  /components/ui/progress.tsx
+  /components/ui/radio-group.tsx
+  /components/ui/resizable.tsx
+  /components/ui/scroll-area.tsx
+  /components/ui/separator.tsx
+  /components/ui/sheet.tsx
+  /components/ui/sidebar.tsx
+  /components/ui/skeleton.tsx
+  /components/ui/slider.tsx
+  /components/ui/sonner.tsx
+  /components/ui/switch.tsx
+  /components/ui/textarea.tsx
+  /components/ui/toggle.tsx
+  /components/ui/toggle-group.tsx
+  /components/ui/tooltip.tsx
+  /components/ui/use-mobile.ts
+  /components/ui/utils.ts
+
+PROTECTED SYSTEM FILES:
+  /components/figma/ImageWithFallback.tsx (Do not modify)
+
+STYLES:
+  /styles/globals.css
+
+DOCUMENTATION:
+  /CREDENTIALS.md
+  /TECHNICAL_ARCHITECTURE_REPORT.md
+  /TRANSPORT_MODULE_LINKS_GUIDE.md
+  /Attributions.md
+  /AERO_FREIGHT_SOURCE_CODE.md
+
+================================================================================
+NOTE: This file contains the core source code. Due to the size (150+ files),
+the remaining component files can be accessed directly from the project
+directory structure. All files follow the same patterns and conventions shown
+in the examples above.
+
+For the complete source code of any specific file, refer to the actual file
+in the project directory at the paths listed above.
+================================================================================
+
+END OF SOURCE CODE EXTRACTION
+© 2025 Aero Freight Co. Ltd. All Rights Reserved.
